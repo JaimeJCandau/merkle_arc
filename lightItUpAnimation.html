@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Brick Room</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap">
+<style>
+  :root {
+    --bg: #050b1f;
+    color-scheme: dark;
+    box-sizing: border-box;
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg: #050b1f; } }
+  :root[data-theme="dark"] { --bg: #050b1f; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: var(--bg);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    overflow: hidden;
+  }
+  canvas {
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+    display: block;
+    max-width: 100%;
+  }
+  #sub {
+    margin: 0;
+    color: #f2f2f6;
+    font-family: 'Press Start 2P', 'Courier New', monospace;
+    text-align: center;
+    line-height: 1.6;
+    background: #0a1430;
+    border-top: 3px solid #c8283c;
+    box-sizing: border-box;
+    display: flex; align-items: center; justify-content: center;
+  }
+</style>
+</head>
+<body>
+<canvas id="game" width="320" height="180" aria-label="Retro brick room with an office worker and a side panel showing next items and high scores"></canvas>
+<p id="sub" aria-live="polite"></p>
+<script>
+const W = 320, H = 180;
+const cv = document.getElementById('game');
+let ctx = cv.getContext('2d');
+ctx.imageSmoothingEnabled = false;
+
+// ---------- Palette: dark blue, red, white (+ skin) ----------
+const C = {
+  ink:      '#050b1f',
+  navy0:    '#0a1430',
+  navy1:    '#0f1d45',
+  navy2:    '#14244f',
+  navy3:    '#172a5e',
+  navy4:    '#1a2f66',
+  blue:     '#2e56b0',
+  blueDk:   '#1c3478',
+  blueLt:   '#4a74cc',
+  red:      '#c8283c',
+  redDk:    '#8a1a2a',
+  redLt:    '#e85a6a',
+  white:    '#f2f2f6',
+  whiteDk:  '#b8c2dc',
+  skin:     '#f0c8a8',
+  skinDk:   '#d09a80',
+};
+
+const px = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); };
+const hash = (a, b) => { let h = (a * 374761393 + b * 668265263) | 0; h = (h ^ (h >>> 13)) * 1274126177; return ((h ^ (h >>> 16)) >>> 0) / 4294967295; };
+
+// ---------- Layout ----------
+const ROOM_W = 224;           // 70%
+const BRIM_X = 224, BRIM_W = 12;
+const PANEL_X = 236;          // brim + panel = 30%
+const FLOOR_Y = 140;
+
+// ---------- Low-contrast brick wall ----------
+function brickWall(x0, y0, w, h, tones, mortar) {
+  px(x0, y0, w, h, mortar);
+  const bw = 16, bh = 8;
+  for (let r = 0; r * bh < h; r++) {
+    const off = (r % 2) * (bw / 2);
+    for (let c = -1; c * bw - off < w; c++) {
+      const bx = x0 + c * bw + off, by = y0 + r * bh;
+      const t = tones[Math.floor(hash(c + 50, r + 50) * tones.length)];
+      const x1 = Math.max(bx, x0), x2 = Math.min(bx + bw - 1, x0 + w);
+      const y2 = Math.min(by + bh - 1, y0 + h);
+      if (x2 > x1 && y2 > by) px(x1, by, x2 - x1, y2 - by, t);
+    }
+  }
+}
+
+// ---------- 3x5 pixel font ----------
+const FONT = {
+  A:'010101111101101',B:'110101110101110',C:'011100100100011',D:'110101101101110',
+  E:'111100110100111',F:'111100110100100',G:'011100101101011',H:'101101111101101',
+  I:'111010010010111',J:'001001001101010',K:'101101110101101',L:'100100100100111',
+  M:'101111111101101',N:'110101101101101',O:'010101101101010',P:'110101110100100',
+  Q:'010101101110011',R:'110101110101101',S:'011100010001110',T:'111010010010010',
+  U:'101101101101111',V:'101101101101010',W:'101101111111101',X:'101101010101101',
+  Y:'101101010010010',Z:'111001010100111',
+  0:'111101101101111',1:'010110010010111',2:'110001010100111',3:'110001010001110',
+  4:'101101111001001',5:'111100110001110',6:'011100111101111',7:'111001010010010',
+  8:'111101111101111',9:'111101111001110',
+  '-':'000000111000000','.':'000000000000010',':':'000010000010000','?':'111001010000010',' ':'000000000000000'
+};
+function text(str, x, y, color, s = 1) {
+  ctx.fillStyle = color;
+  [...str.toUpperCase()].forEach((ch, i) => {
+    const g = FONT[ch] || FONT[' '];
+    for (let k = 0; k < 15; k++) if (g[k] === '1')
+      ctx.fillRect(x + i * 4 * s + (k % 3) * s, y + Math.floor(k / 3) * s, s, s);
+  });
+}
+const textW = (str, s = 1) => str.length * 4 * s - s;
+
+// ---------- Player sprite: office worker, front-facing (24x38, drawn at 2x) ----------
+const SPRITE = [
+  '........KKKKKKKK........',
+  '.......KHHHHHHHHK.......',
+  '......KHHHHHHHHHHK......',
+  '......KHHHHHHHHHHK......',
+  '......KHSSSSSSSSHK......',
+  '......KSSSSSSSSSSK......',
+  '......KSSKSSSSKSSK......',
+  '......KSSKSSSSKSSK......',
+  '.....KsSSSSSSSSSSsK.....',
+  '......KSSSSSSSSSSK......',
+  '......KSSSKKKKSSSK......',
+  '.......KsSSSSSSsK.......',
+  '........KKsSSsKK........',
+  '.........KSSSSK.........',
+  '....KKKKKBWRRWBKKKKK....',
+  '..KBBbBBBWWRRWWBBBbBBK..',
+  '..KBBbBBBBWRRWBBBBbBBK..',
+  '..KBBbBBBBWRRWBBBBbBBK..',
+  '..KBBbBBBBWRRWBBBBbBBK..',
+  '..KBBbBBBBBRRBBBBBbBBK..',
+  '..KBBbBBBBBRRBBBBBbBBK..',
+  '..KBBbBBBBBrrBBBBBbBBK..',
+  '..KBBbBBBBBBBBBBBBbBBK..',
+  '..KBBbBBBBBBBBBBBBbBBK..',
+  '..KBBbBBBBBBBBBBBBbBBK..',
+  '..KBBbBBBBBBBBBBBBbBBK..',
+  '..KBBbBBBBBBBBBBBBbBBK..',
+  '..KSSbKKKKKKKKKKKKbSSK..',
+  '..KSSKPPPPPPPPPPPPKSSK..',
+  '...KKKPPPPPPPPPPPPKKK...',
+  '.....KPPPPPKKPPPPPK.....',
+  '.....KPPPPPKKPPPPPK.....',
+  '.....KPPPPPKKPPPPPK.....',
+  '.....KPPPPPKKPPPPPK.....',
+  '.....KPPPPPKKPPPPPK.....',
+  '.....KPPPPPKKPPPPPK.....',
+  '.....KPPPPPKKPPPPPK.....',
+  '.....KPPPPPKKPPPPPK.....',
+  '.....KPPPPPKKPPPPPK.....',
+  '.....KPPPPPKKPPPPPK.....',
+  '.....KPPPPPKKPPPPPK.....',
+  '.....KPPPPPKKPPPPPK.....',
+  '.....KPPPPPKKPPPPPK.....',
+  '.....KPPPPPKKPPPPPK.....',
+  '....KOOOOOOKKOOOOOOK....',
+  '....KOOOOOOKKOOOOOOK....',
+  '....KKKKKKK..KKKKKKK....',
+];
+const SPR_C = {
+  K: C.ink, H: '#0c1640', S: C.skin, s: C.skinDk,
+  W: C.white, R: C.red, r: C.redDk,
+  B: C.blue, b: C.blueDk, P: '#22408a', O: C.ink,
+};
+function drawSprite(map, x, y, s) {
+  map.forEach((row, j) => [...row].forEach((ch, i) => {
+    if (ch !== '.') px(x + i * s, y + j * s, s, s, SPR_C[ch]);
+  }));
+}
+
+// ---------- Building-material items (12x12 grid) ----------
+const ITEMS = {
+  brick(x, y, s) {
+    const p = (a, b, w, h, c) => px(x + a * s, y + b * s, w * s, h * s, c);
+    p(0, 3, 12, 6, C.red); p(0, 3, 12, 1, C.redLt); p(0, 8, 12, 1, C.redDk); p(11, 3, 1, 6, C.redDk);
+    p(3, 5, 2, 2, C.redDk); p(7, 5, 2, 2, C.redDk);
+  },
+  cable(x, y, s) {
+    for (let j = 0; j < 12; j++) for (let i = 0; i < 12; i++) {
+      const d = Math.hypot(i - 5.5, j - 5.5);
+      if ((d > 3.6 && d < 5.6) || (d > 1.2 && d < 2.6)) px(x + i * s, y + j * s, s, s, (i + j) % 3 ? C.white : C.whiteDk);
+    }
+    px(x + 10 * s, y + 9 * s, 2 * s, s, C.white); px(x + 11 * s, y + 10 * s, s, 2 * s, C.red);
+  },
+  paint(x, y, s) {
+    const p = (a, b, w, h, c) => px(x + a * s, y + b * s, w * s, h * s, c);
+    p(2, 1, 8, 1, C.whiteDk); p(1, 2, 1, 2, C.whiteDk); p(10, 2, 1, 2, C.whiteDk);
+    p(1, 4, 10, 7, C.white); p(1, 4, 10, 2, C.red); p(3, 6, 1, 2, C.red); p(7, 6, 1, 3, C.red);
+    p(1, 10, 10, 1, C.whiteDk); p(10, 4, 1, 7, C.whiteDk);
+  },
+  cement(x, y, s) {
+    const p = (a, b, w, h, c) => px(x + a * s, y + b * s, w * s, h * s, c);
+    p(2, 1, 8, 10, C.white); p(1, 2, 10, 8, C.white); p(10, 2, 1, 8, C.whiteDk); p(2, 10, 8, 1, C.whiteDk);
+    p(3, 4, 6, 3, C.red); p(4, 5, 4, 1, C.white);
+  },
+  lightbulb(x, y, s) {
+    for (let j = 0; j < 9; j++) for (let i = 0; i < 12; i++) {
+      const d = Math.hypot(i - 5.5, j - 4);
+      if (d < 4.6) px(x + i * s, y + j * s, s, s, d > 3.6 ? C.whiteDk : C.white);
+    }
+    px(x + 3 * s, y + 2 * s, s, 2 * s, '#ffffff');
+    [[5, 3], [6, 4], [5, 5], [6, 6], [5, 7], [6, 7]].forEach(([i, j]) => px(x + i * s, y + j * s, s, s, C.red));
+    px(x + 4 * s, y + 8 * s, 4 * s, 3 * s, C.whiteDk);
+    px(x + 4 * s, y + 9 * s, 4 * s, s, C.blueDk);
+    px(x + 5 * s, y + 11 * s, 2 * s, s, C.blueDk);
+  },
+  hammer(x, y, s) {
+    const p = (a, b, w, h, c) => px(x + a * s, y + b * s, w * s, h * s, c);
+    p(5, 4, 2, 8, C.red); p(6, 4, 1, 8, C.redDk);
+    p(1, 1, 10, 3, C.whiteDk); p(1, 1, 10, 1, C.white); p(0, 2, 1, 1, C.whiteDk);
+  },
+};
+function socketShape(x, y, s) {
+  const p = (a, b, w, h, c) => px(x + a * s, y + b * s, w * s, h * s, c);
+  p(3, 0, 6, 1, C.whiteDk);
+  p(3, 1, 6, 1, C.white); p(4, 1, 1, 1, C.whiteDk); p(6, 1, 1, 1, C.whiteDk); p(8, 1, 1, 1, C.whiteDk);
+  p(2, 2, 8, 3, C.red); p(2, 2, 8, 1, C.redLt); p(2, 4, 8, 1, C.redDk); p(9, 2, 1, 3, C.redDk);
+  p(3, 5, 6, 1, C.redDk);
+  p(5, 6, 2, 1, C.ink); p(5, 7, 1, 1, C.ink); p(6, 7, 1, 1, C.white);   // loose, unconnected wire
+}
+ITEMS.socket = (x, y, s) => socketShape(x, y + 2 * s, s);
+const ITEM_NAMES = { brick: 'BRICK', cable: 'CABLE', paint: 'PAINT', cement: 'CEMENT BAG', lightbulb: 'LIGHTBULB', hammer: 'HAMMER', socket: 'SOCKET' };
+const ITEM_KEYS = Object.keys(ITEMS);
+const nextItem = ITEM_KEYS[Math.floor(Math.random() * ITEM_KEYS.length)];
+
+// ---------- Made-up high scores ----------
+const SCORES = [
+  ['ACE', 98450], ['NEO', 87210], ['ZOE', 76300],
+  ['KAI', 65120], ['BOB', 54880], ['LIA', 43050],
+];
+
+// ---------- Sprite frames ----------
+const setCh = (rows, r, c, ch) => { rows[r] = rows[r].slice(0, c) + ch + rows[r].slice(c + 1); };
+function frame({ blink, excited, armUp }) {
+  const rows = SPRITE.slice();
+  if (blink) { rows[6] = '......KSSSSSSSSSSK......'; rows[7] = '......KSKKSSSSKKSK......'; }
+  if (excited) {
+    rows[5]  = '......KSKKSSSSKKSK......';             // raised brows
+    rows[10] = '......KSSKrrrrKSSK......';             // big open grin
+    rows[11] = '.......KsSKKKKSsK.......';
+  }
+  if (armUp) for (let r = 15; r <= 29; r++) { setCh(rows, r, 18, 'K'); for (let c = 19; c <= 21; c++) setCh(rows, r, c, '.'); }
+  return rows;
+}
+
+// Arm as a chunky pixel segment from the shoulder pivot (sprite cells)
+function drawArm(ox, oy, s, ang, len) {
+  const P = [19.5, 16], dx = Math.cos(ang), dy = Math.sin(ang);
+  const cells = [];
+  for (let j = -24; j < 34; j++) for (let i = 4; i < 34; i++) {
+    const cx = i + 0.5 - P[0], cy = j + 0.5 - P[1];
+    const t = Math.max(0, Math.min(len, cx * dx + cy * dy));
+    const d = Math.hypot(cx - t * dx, cy - t * dy);
+    if (d <= 2.05) cells.push([i, j, d, t]);
+  }
+  cells.forEach(([i, j]) => px(ox + i * s, oy + j * s, s, s, C.ink));
+  cells.forEach(([i, j, d, t]) => {
+    if (d > 1.35) return;
+    let col = t > len - 2.6 ? C.skin : t > len - 3.6 ? C.white : C.blue;
+    if (col === C.blue && (i + 0.5 - P[0]) * -dy + (j + 0.5 - P[1]) * dx > 0.6) col = C.blueDk;
+    px(ox + i * s, oy + j * s, s, s, col);
+  });
+}
+
+// Idea bulb: lit or switched off (12x12 grid)
+function bulb(x, y, s, lit) {
+  const glass = lit ? C.white : '#7484b4', rim = lit ? C.whiteDk : '#b8c2dc';
+  for (let j = 0; j < 9; j++) for (let i = 0; i < 12; i++) {
+    const d = Math.hypot(i - 5.5, j - 4);
+    if (d < 4.6) px(x + i * s, y + j * s, s, s, d > 3.6 ? rim : glass);
+  }
+  if (lit) px(x + 3 * s, y + 2 * s, s, 2 * s, '#ffffff');
+  const fil = lit ? C.red : C.navy1;
+  [[5, 3], [6, 4], [5, 5], [6, 6], [5, 7], [6, 7]].forEach(([i, j]) => px(x + i * s, y + j * s, s, s, fil));
+  px(x + 4 * s, y + 8 * s, 4 * s, 3 * s, C.whiteDk);
+  px(x + 4 * s, y + 9 * s, 4 * s, s, C.blueDk);
+  px(x + 5 * s, y + 11 * s, 2 * s, s, C.blueDk);
+}
+function rays(cx, cy, r, color) {
+  [-90, -45, -135, 0, 180, 30, 150].forEach(a => {
+    const rad = a * Math.PI / 180;
+    for (let k = 0; k < 2; k++) {
+      const rr = r + k * 2;
+      px(Math.round(cx + Math.cos(rad) * rr) - 1, Math.round(cy + Math.sin(rad) * rr) - 1, 2, 2, color);
+    }
+  });
+}
+
+// ---------- Static scene (drawn once) ----------
+const bg = document.createElement('canvas'); bg.width = W; bg.height = H;
+function box(x, y, w, h) {
+  px(x, y, w, h, C.white);
+  px(x + 1, y + 1, w - 2, h - 2, C.blueDk);
+  px(x + 2, y + 2, w - 4, h - 4, C.navy0);
+}
+function drawStatic() {
+  brickWall(0, 0, ROOM_W, FLOOR_Y, [C.navy2, C.navy3, C.navy4], C.navy1);
+  px(0, 0, ROOM_W, 4, C.navy0); px(0, 4, ROOM_W, 1, C.redDk);
+  px(0, FLOOR_Y - 3, ROOM_W, 3, C.redDk); px(0, FLOOR_Y - 3, ROOM_W, 1, C.red);
+  px(0, FLOOR_Y, ROOM_W, H - FLOOR_Y, '#0c1738');
+  for (let r = 0, y = FLOOR_Y; y < H; r++) {
+    const ph = 6 + r * 2;
+    px(0, y, ROOM_W, 1, C.navy0);
+    for (let x = (r % 2) * 28; x < ROOM_W; x += 56) px(x, y, 1, ph, C.navy0);
+    y += ph;
+  }
+  px(0, FLOOR_Y, ROOM_W, 1, C.ink);
+
+  px(BRIM_X - 2, 0, 2, H, C.ink);
+  px(BRIM_X, 0, BRIM_W, H, C.white);
+  for (let r = 0, y = 0; y < H; r++, y += 6) {
+    const parts = r % 2 ? [[1, 4], [6, 5]] : [[1, 10]];
+    parts.forEach(([ox, w]) => {
+      const bx = BRIM_X + ox;
+      px(bx, y + 1, w, 5, C.red); px(bx, y + 1, w, 1, C.redLt);
+      px(bx, y + 5, w, 1, C.redDk); px(bx + w - 1, y + 1, 1, 5, C.redDk);
+    });
+  }
+  px(BRIM_X + BRIM_W, 0, 1, H, C.ink);
+
+  brickWall(PANEL_X + 1, 0, W - PANEL_X - 1, H, [C.navy1, C.navy2], C.navy0);
+  const bx = PANEL_X + 6, bw = W - bx - 6;
+  text('NEXT', bx + 1, 7, C.white);
+
+  text('HI-SCORES', bx + 1, 98, C.white);
+  box(bx, 106, bw, 68);
+  SCORES.forEach(([name, score], i) => {
+    const y = 111 + i * 10;
+    const col = i === 0 ? C.red : (i < 3 ? C.white : C.whiteDk);
+    const s = String(score);
+    text(String(i + 1), bx + 5, y, col);
+    text(name, bx + 13, y, col);
+    text(s, bx + bw - 5 - textW(s), y, col);
+    if (i < SCORES.length - 1) px(bx + 4, y + 7, bw - 8, 1, C.navy2);
+  });
+}
+
+// ---------- Animation timeline (seconds) ----------
+const T = { blink: 0.5, blink2: 7.9, bulbOn: 1.0, flickerEnd: 1.4, excite: 1.3, hops: [1.5, 1.85, 2.2],
+            raise: 2.9, raiseDur: 0.7, grab: 3.6,
+            lower: 4.0, lowerDur: 0.4,
+            sockOn: 4.5, sockFlickEnd: 4.8, screw: 4.8, screwDur: 0.6,
+            walk: 5.6, walkDur: 1.2, stick: 6.8, armDownDur: 0.4,
+            calm: 7.4, confused: 8.4, end: 10.6, loop: 11.2 };
+const A_DOWN = 1.45, A_UP = Math.atan2(-24.5, -4.5), A_SIDE = -0.35;
+const X0 = 88, X1 = 137, SC = 2, SW = 24 * SC, SH = SPRITE.length * SC, FEET = 166, SY = FEET - SH;
+const NBX = PANEL_X + 6, NBW = W - NBX - 6;
+const clamp01 = v => Math.max(0, Math.min(1, v));
+const step = (v, n) => Math.floor(clamp01(v) * n) / n;
+const lerp = (a, b, p) => a + (b - a) * p;
+function lampOrigin(sx, sy, arm) {
+  const hx = 19.5 + Math.cos(arm.ang) * arm.len, hy = 16 + Math.sin(arm.ang) * arm.len;
+  return { x: Math.round(sx + (hx - 6) * SC), y: Math.round(sy + (hy - 11.5) * SC) };
+}
+const WALL_LAMP = lampOrigin(X1, SY, { ang: A_SIDE, len: 18 });
+
+function walkLegs(rows, f) {                       // lift one shoe two rows
+  const [c0, c1] = f === 1 ? [4, 11] : [12, 19];
+  for (let r = 38; r <= 46; r++) for (let c = c0; c <= c1; c++)
+    setCh(rows, r - 2, c, rows[r][c]);
+  for (let r = 45; r <= 46; r++) for (let c = c0; c <= c1; c++) setCh(rows, r, c, '.');
+}
+
+const SLOW = 1.8;                           // 1 = original speed
+let t0 = performance.now();
+cv.addEventListener('click', () => { t0 = performance.now(); });
+
+function tick(now) {
+  const real = (now - t0) / 1000 / SLOW;      // story time, slowed down
+  const t = Math.min(real, T.confused + 0.6);   // freeze on the final face
+  const active = t < T.end;
+  ctx.drawImage(bg, 0, 0);
+
+  // NEXT panel follows the story
+  const nk = t < T.bulbOn ? 'lightbulb' : t < T.sockOn ? 'socket' : 'cable';
+  box(NBX, 15, NBW, 76);
+  ITEMS[nk](NBX + (NBW - 48) / 2, 21, 4);
+  px(NBX + 4, 73, NBW - 8, 1, C.blueDk);
+  text(ITEM_NAMES[nk], NBX + Math.floor((NBW - textW(ITEM_NAMES[nk])) / 2), 79, C.white);
+
+  // Position / walking
+  let sx = X0;
+  if (active && t >= T.walk) sx = X0 + Math.round((X1 - X0) * clamp01((t - T.walk) / T.walkDur) / 2) * 2;
+  const walking = active && t >= T.walk && t < T.stick;
+  let hop = 0;
+  T.hops.forEach(h => { if (t >= h && t < h + 0.3) hop = -2 * Math.round(Math.sin(Math.PI * (t - h) / 0.3) * 3); });
+  const sy = SY + hop;
+
+  // Arm state
+  let arm = null;
+  if (active) {
+    if (t >= T.raise && t < T.lower) {
+      let p = step((t - T.raise) / T.raiseDur, 6); p = 1 - (1 - p) * (1 - p);
+      arm = { ang: lerp(A_DOWN, A_UP, p), len: lerp(12, 25, p) };
+    } else if (t >= T.lower && t < T.stick) {
+      const p = step((t - T.lower) / T.lowerDur, 4);
+      arm = { ang: lerp(A_UP, A_SIDE, p), len: lerp(25, 18, p) };
+    } else if (t >= T.stick && t < T.stick + T.armDownDur) {
+      const p = step((t - T.stick) / T.armDownDur, 4);
+      arm = { ang: lerp(A_SIDE, A_DOWN, p), len: lerp(18, 12, p) };
+    }
+  }
+
+  // Lamp stuck on the wall (never lights)
+  if (active && t >= T.stick) {
+    const o = WALL_LAMP;
+    px(BRIM_X + 2, o.y + 17, 8, 14, C.whiteDk); px(BRIM_X + 3, o.y + 18, 6, 12, C.white);
+    px(BRIM_X + 5, o.y + 19, 2, 2, C.ink); px(BRIM_X + 5, o.y + 27, 2, 2, C.ink);
+    px(o.x + 20, o.y + 23, BRIM_X + 2 - o.x - 20, 2, C.white); px(o.x + 20, o.y + 25, BRIM_X + 2 - o.x - 20, 1, C.whiteDk);
+    bulb(o.x, o.y, SC, false);
+    socketShape(o.x, o.y + 9 * SC, SC);
+    if (t < T.stick + 0.15) [[-4, 16], [-4, 32], [-8, 24]].forEach(([dx, dy]) => px(BRIM_X + dx, o.y + dy, 2, 2, C.white));
+  }
+
+  // Character
+  px(sx + 6, FEET - 1, SW - 12, 3, C.navy0);
+  px(sx + 10, FEET + 2, SW - 20, 1, C.navy0);
+  const blinking = (t >= T.blink && t < T.blink + 0.12) || (t >= T.blink2 && t < T.blink2 + 0.12);
+  const rows = frame({
+    blink: blinking,
+    excited: active && t >= T.excite && t < T.calm,
+    armUp: !!arm,
+  });
+  if (active && t >= T.walk && t < T.confused) {               // looking toward the wall
+    if (!blinking) rows[6] = rows[7] = '......KSSSKSSSSKSK......';
+  }
+  if (active && t >= T.confused) {
+    rows[4]  = '......KHKKSSSSSSHK......';
+    rows[5]  = '......KSSSSSSSKKSK......';
+    rows[10] = '......KSSSSSKKSSSK......';
+    rows[11] = '.......KsSKKSSSsK.......';
+  }
+  if (walking) walkLegs(rows, Math.floor(t / 0.15) % 2 ? 1 : 2);
+  drawSprite(rows, sx, sy, SC);
+
+  // Bulb: floating idea, then held
+  if (active && t >= T.bulbOn && t < T.stick) {
+    const flickerOk = t >= T.flickerEnd || Math.floor((t - T.bulbOn) / 0.07) % 2 === 0;
+    let o, lit = t < T.grab;
+    if (t < T.grab) {
+      const bob = t < T.raise && Math.floor(t / 0.4) % 2 ? -1 : 0;
+      o = { x: X0 + 9 * SC, y: SY - 18 * SC + bob };
+    } else o = lampOrigin(sx, sy, arm);
+    const jx = t >= T.screw && t < T.screw + T.screwDur ? (Math.floor(t / 0.08) % 2 ? 1 : -1) : 0;
+    if (flickerOk) {
+      if (lit && t >= T.flickerEnd) rays(o.x + 12, o.y + 9, Math.floor(t / 0.15) % 2 ? 15 : 17, C.white);
+      bulb(o.x + jx, o.y, SC, lit);
+    }
+    if (t >= T.grab && t < T.grab + 0.12)
+      [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, b]) => px(o.x + 12 + a * 14 - 1, o.y + 9 + b * 12 - 1, 2, 2, C.white));
+    if (arm) drawArm(sx, sy, SC, arm.ang, arm.len);
+    if (t >= T.sockOn && (t >= T.sockFlickEnd || Math.floor((t - T.sockOn) / 0.07) % 2 === 0)) {
+      const off = 3 - step((t - T.screw) / T.screwDur, 3) * 3;
+      socketShape(o.x, o.y + (9 + off) * SC, SC);
+    }
+  } else if (arm) drawArm(sx, sy, SC, arm.ang, arm.len);
+
+  // Confused "?"
+  if (active && t >= T.confused && (t >= T.confused + 0.4 || Math.floor((t - T.confused) / 0.1) % 2 === 0)) {
+    const qx = sx + 40, qy = SY - 18;
+    [[-1, 0], [1, 0], [0, -1], [0, 1]].forEach(([a, b]) => text('?', qx + a, qy + b, C.ink, 3));
+    text('?', qx, qy, C.white, 3);
+  }
+
+  // Subtitles (typewriter, real time so the last line finishes)
+  let cur = null;
+  SUBS.forEach(sb => { if (real >= sb[0]) cur = sb; });
+  const shown = cur ? cur[1].slice(0, Math.floor((real - cur[0]) * 40)) : '';
+  if (shown !== lastSub) { subEl.textContent = shown; lastSub = shown; }
+
+  requestAnimationFrame(tick);
+}
+const SUBS = [
+  [1.0, 'You think of lighting up the room.'],
+  [4.0, 'You get a socket.'],
+  [4.8, 'You screw the bulb in.'],
+  [5.6, 'You carry it to the wall.'],
+  [6.8, 'You stick it on the wall.'],
+  [7.4, 'It doesn’t light up.'],
+  [8.4, 'Because the real complexity is in wiring it up.'],
+];
+const subEl = document.getElementById('sub');
+let lastSub = null;
+
+// ---------- Integer scaling ----------
+function fit() {
+  const vw = window.innerWidth, vh = window.innerHeight;
+  const SUB_H = 36;                       // caption height in game pixels
+  let s = Math.floor(Math.min(vw / W, vh / (H + SUB_H)));
+  if (s < 1) s = Math.min(vw / W, vh / (H + SUB_H));
+  cv.style.width = W * s + 'px';
+  cv.style.height = H * s + 'px';
+  subEl.style.width = W * s + 'px';
+  subEl.style.height = SUB_H * s + 'px';
+  subEl.style.fontSize = Math.max(9, Math.round(7 * s)) + 'px';
+  subEl.style.padding = `0 ${8 * s}px`;
+}
+window.addEventListener('resize', fit);
+fit();
+{ const main = ctx; ctx = bg.getContext('2d'); drawStatic(); ctx = main; }
+requestAnimationFrame(tick);
+
+</script>
+</body>
+</html>
