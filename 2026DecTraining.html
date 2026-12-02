@@ -4,8 +4,9 @@
 <meta charset="UTF-8">
 <title>Arc – Internal draft</title>
 <style>
-  :root { --red:#e4202e; --ink:#000; --grey:#6b6b6b; --line:#d9d9d9; --soft:#f4f4f4; }
+  :root { --red:#e4202e; --ink:#000; --grey:#6b6b6b; --line:#d9d9d9; --soft:#f7f7f7; }
   * { box-sizing:border-box; margin:0; padding:0; }
+  html { scroll-behavior:smooth; }
   body { font-family:"Helvetica Neue",Helvetica,Arial,sans-serif; color:var(--ink); background:#fff; font-size:15px; line-height:1.5; }
   .wrap { max-width:1200px; margin:0 auto; padding:0 40px; }
 
@@ -20,11 +21,12 @@
   .hero .wrap { display:grid; grid-template-columns:1fr 1fr; gap:40px; align-items:center; min-height:460px; }
   .hero ul { list-style:none; }
   .hero li { font-size:46px; font-weight:300; line-height:1.15; }
+  .hero-sub { margin-top:20px; max-width:440px; font-size:18px; font-weight:300; line-height:1.45; color:#bdbdbd; }
   .hero video { width:100%; display:block; }
 
-  /* Sections */
-  section { padding:72px 0; }
-  section.alt { background:var(--soft); }
+  /* Sections: automatic alternating backgrounds */
+  section { padding:72px 0; background:#fff; }
+  section:nth-of-type(even) { background:var(--soft); }
   h2 { font-size:34px; font-weight:300; margin-bottom:20px; }
   p.lead { color:var(--grey); max-width:780px; margin-bottom:20px; }
   p strong { color:var(--ink); }
@@ -64,7 +66,10 @@
   .btn-lg { padding:14px 26px; font-size:15px; }
   .link-quiet { color:#8a8a8a; font-size:13px; text-decoration:underline; text-underline-offset:3px; }
   .overview { list-style:none; display:grid; grid-template-columns:1fr 1fr; column-gap:48px; max-width:900px; }
-  .overview li { display:flex; justify-content:space-between; padding:14px 0; border-bottom:1px solid var(--line); font-size:14px; font-weight:600; }
+  .overview li { border-bottom:1px solid var(--line); }
+  .overview a { display:flex; justify-content:space-between; padding:14px 0; font-size:14px; font-weight:600; color:var(--ink); text-decoration:none; }
+  .overview a:hover, .overview a:focus-visible { color:var(--red); }
+  .overview a:hover .arrow, .overview a:focus-visible .arrow { color:var(--red); }
   .overview .arrow { color:var(--grey); font-weight:400; }
   .flip-hint { position:absolute; top:16px; right:16px; background:rgba(0,0,0,.55); color:#fff; font-size:12px; padding:5px 10px; border-radius:20px; }
 
@@ -87,8 +92,8 @@
 
 <header>
   <div class="wrap">
-    <a class="btn" href="#">Contact us</a>
     <img src="https://storage.googleapis.com/arc-public-assets/2026DecTraining/arc-default.svg" alt="Merkle Arc">
+    <a class="btn" href="#">Contact us</a>
   </div>
 </header>
 
@@ -100,6 +105,7 @@
       <li>Deliver faster.</li>
       <li>Keep the revenue.</li>
     </ul>
+    <p class="hero-sub">Arc gives you a proven starting point to take to clients, helping you move from conversation to live solution faster</p>
     <div class="hero-ctas">
       <a class="btn btn-lg" href="#">Help me with a lead</a>
       <a class="link-quiet" href="#">How we built this website</a>
@@ -110,27 +116,27 @@
 </div>
 
 <!-- Overview -->
-<section>
+<section id="overview">
   <div class="wrap">
     <h2>Overview</h2>
     <ul class="overview">
-      <li><span>Why did we build Arc</span><span class="arrow">→</span></li>
-      <li><span>What’s included in Arc</span><span class="arrow">→</span></li>
-      <li><span>Arc’s use cases</span><span class="arrow">→</span></li>
-      <li><span>Why sell Arc</span><span class="arrow">→</span></li>
-      <li><span>How Arc helped open up opportunities</span><span class="arrow">→</span></li>
-      <li><span>Who buys Arc</span><span class="arrow">→</span></li>
-      <li><span>Case studies</span><span class="arrow">→</span></li>
-      <li><span>Meet the Arc Sales Agents</span><span class="arrow">→</span></li>
-      <li><span>How Arc supports you</span><span class="arrow">→</span></li>
-      <li><span>Meet the commercial team</span><span class="arrow">→</span></li>
-      <li><span>Meet the Champions</span><span class="arrow">→</span></li>
+      <li><a href="#why-build"><span>Why did we build Arc</span><span class="arrow">→</span></a></li>
+      <li><a href="#whats-included"><span>What’s included in Arc</span><span class="arrow">→</span></a></li>
+      <li><a href="#use-cases"><span>Arc’s use cases</span><span class="arrow">→</span></a></li>
+      <li><a href="#why-sell"><span>Why sell Arc</span><span class="arrow">→</span></a></li>
+      <li><a href="#opportunities"><span>How Arc helped open up opportunities</span><span class="arrow">→</span></a></li>
+      <li><a href="#who-buys"><span>Who buys Arc</span><span class="arrow">→</span></a></li>
+      <li><a href="#case-studies"><span>Case studies</span><span class="arrow">→</span></a></li>
+      <li><a href="#sales-agents"><span>Meet the Arc Sales Agents</span><span class="arrow">→</span></a></li>
+      <li><a href="#support"><span>How Arc supports you</span><span class="arrow">→</span></a></li>
+      <li><a href="#commercial-team"><span>Meet the commercial team</span><span class="arrow">→</span></a></li>
+      <li><a href="#champions"><span>Meet the Champions</span><span class="arrow">→</span></a></li>
     </ul>
   </div>
 </section>
 
 <!-- Why did we build Arc -->
-<section>
+<section id="why-build">
   <div class="wrap split">
     <div>
       <h2>Why did we build Arc</h2>
@@ -150,7 +156,7 @@
 </section>
 
 <!-- What's included -->
-<section class="alt">
+<section id="whats-included">
   <div class="wrap split split-rev">
     <div class="media frame">
       <iframe id="mapFrame" src="https://jaimejcandau.github.io/merkle_arc/functional_map.html" title="Arc functional map"></iframe>
@@ -168,7 +174,7 @@
 </section>
 
 <!-- Arc's use cases -->
-<section>
+<section id="use-cases">
   <div class="wrap">
     <h2>Arc’s use cases</h2>
     <p class="lead">Top use cases to spot Arc Opportunities. There are many more, and the accelerator ecosystem continues to evolve</p>
@@ -194,37 +200,37 @@
 </section>
 
 <!-- Why sell Arc -->
-<section class="alt">
+<section id="why-sell">
   <div class="wrap">
     <h2>Why sell Arc</h2>
     <div class="cards">
       <div class="card"><div class="box"></div><h3>Keep the revenue</h3><p>No cross charging, no revenue split. Markets retain client and revenue</p></div>
       <div class="card"><div class="box"></div><h3>Demos and Sales Support</h3><p>Accelerate sales with a custom demo created by Arc, and Sales support from SME</p></div>
-      <div class="card"><div class="box"></div><h3>Bigger deals</h3><p>Arc opens the door to data, loyalty, AI, and managed services. Novonesis. One PoC, built with the Nordics, turned into a 440k TCV deal for Novonesis.</p></div>
+      <div class="card"><div class="box"></div><h3>Bigger deals</h3><p>Arc opens the door to data, loyalty, AI, and managed services. One PoC, built with the Nordics, turned into a €440k TCV deal for Novonesis.</p></div>
     </div>
   </div>
 </section>
 
-<section><div class="wrap"><h2>How Arc helped open up opportunities</h2><div class="placeholder">Same as current content</div></div></section>
-<section class="alt"><div class="wrap"><h2>Who buys Arc</h2><div class="placeholder">Same as current content</div></div></section>
-<section><div class="wrap"><h2>Case studies</h2><div class="placeholder">Same as current content</div></div></section>
-<section class="alt"><div class="wrap"><h2>Meet the Arc Sales Agents</h2><div class="placeholder">Same as current content</div></div></section>
+<section id="opportunities"><div class="wrap"><h2>How Arc helped open up opportunities</h2><div class="placeholder">Same as current content</div></div></section>
+<section id="who-buys"><div class="wrap"><h2>Who buys Arc</h2><div class="placeholder">Same as current content</div></div></section>
+<section id="case-studies"><div class="wrap"><h2>Case studies</h2><div class="placeholder">Same as current content</div></div></section>
+<section id="sales-agents"><div class="wrap"><h2>Meet the Arc Sales Agents</h2><div class="placeholder">Same as current content</div></div></section>
 
 <!-- How Arc supports you -->
-<section>
+<section id="support">
   <div class="wrap">
     <h2>How Arc supports you</h2>
     <p class="lead">Sales leads the client relationship and owns the pipeline. Arc Sales and Product Champions bring the expertise to turn interest into a compelling client conversation, demonstrate what Arc can do, and help move qualified opportunities towards a win.</p>
     <ul class="bullets" style="max-width:780px">
       <li>Freely available internal IP to accelerate and differentiate</li>
       <li>Custom demos that win pitches</li>
-      <li>Subject Matters Experts to support on every step</li>
+      <li>Subject Matter Experts to support on every step</li>
     </ul>
   </div>
 </section>
 
-<section class="alt"><div class="wrap"><h2>Meet the commercial team</h2><div class="placeholder">Same as current content</div></div></section>
-<section><div class="wrap"><h2>Meet the Champions</h2><div class="placeholder">Same as current content</div></div></section>
+<section id="commercial-team"><div class="wrap"><h2>Meet the commercial team</h2><div class="placeholder">Same as current content</div></div></section>
+<section id="champions"><div class="wrap"><h2>Meet the Champions</h2><div class="placeholder">Same as current content</div></div></section>
 
 <!-- Interstitial -->
 <div class="modal" id="modal">
