@@ -19,9 +19,11 @@
   /* Hero */
   .hero { background:#000; color:#fff; }
   .hero .wrap { display:grid; grid-template-columns:1fr 1fr; gap:40px; align-items:center; min-height:460px; }
-  .hero ul { list-style:none; }
-  .hero li { font-size:46px; font-weight:300; line-height:1.15; }
-  .hero-sub { margin-top:20px; max-width:440px; font-size:18px; font-weight:300; line-height:1.45; color:#bdbdbd; }
+  .hero h1 { font-size:32px; font-weight:300; line-height:1.2; max-width:480px; }
+  .hero h1 b { font-weight:600; }
+  .hero-points { list-style:disc; margin-top:24px; padding-left:24px; }
+  .hero-points li { font-size:22px; font-weight:300; color:#d6d6d6; padding:4px 0; }
+  .hero-points li::marker { color:#fff; }
   .hero video { width:100%; display:block; }
 
   /* Sections: automatic alternating backgrounds */
@@ -99,12 +101,12 @@
 <div class="hero">
   <div class="wrap">
     <div>
-    <ul>
-      <li>Sell more.</li>
-      <li>Deliver faster.</li>
-      <li>Keep the revenue.</li>
+    <h1>Merkle’s <b>accelerator ecosystem</b> for CX and Commerce</h1>
+    <ul class="hero-points">
+      <li>Sell more</li>
+      <li>Deliver faster</li>
+      <li>Keep the revenue</li>
     </ul>
-    <p class="hero-sub">Arc: Merkle’s accelerator ecosystem for CX and Commerce</p>
     <div class="hero-ctas">
       <a class="btn btn-lg" href="#">Help me with a lead</a>
       <a class="link-quiet" href="#">How we built this website</a>
